@@ -66,6 +66,7 @@
           state.token = '';
           safeSessionSet(TOKEN_KEY, '');
           clearRememberedToken();
+          setStatus('已记住的登录已失效（令牌过期或被撤销），请重新粘贴令牌。', 'error');
         }
       }
     }
@@ -107,15 +108,16 @@
     });
 
     el.patLoginBtn.addEventListener('click', () => {
-      const token = el.patInput.value.trim();
+      const token = normalizePat(el.patInput.value);
       if (!token) {
         setStatus('正在尝试打开 GitHub 令牌页；若浏览器拦截弹窗，请手动点击左侧「GitHub 令牌创建页」链接。', 'ok');
         openExternal(TOKEN_NEW_URL);
         return;
       }
       loginWithToken(token).catch((error) => {
-        setStatus(`登录失败：${error.message}`, 'error');
-        showToast(`登录失败：${error.message}`, 'error');
+        const message = formatLoginError(error);
+        setStatus(`登录失败：${message}`, 'error');
+        showToast(`登录失败：${message}`, 'error');
       });
     });
 
@@ -1044,6 +1046,25 @@
   }
 
   /* ---------------- misc ---------------- */
+
+  function normalizePat(raw) {
+    return String(raw || '')
+      .trim()
+      .replace(/^Bearer\s+/i, '')
+      .replace(/^['"]|['"]$/g, '')
+      .trim();
+  }
+
+  function formatLoginError(error) {
+    const message = error && error.message ? error.message : String(error);
+    if (/401|Bad credentials/i.test(message)) {
+      return 'GitHub 401: Bad credentials —— 令牌无效或已过期。请点「打开 GitHub 创建令牌」重新生成（生成后立即复制整串；经典令牌勾选 repo，细粒度令牌要授权本仓库 Contents: Read and write），再粘贴。';
+    }
+    if (/403|Resource not accessible/i.test(message)) {
+      return `${message} —— 令牌缺少权限：细粒度令牌需授权本仓库 Contents: Read and write，经典令牌勾选 repo。`;
+    }
+    return message;
+  }
 
   function rememberTokenIfWanted(token) {
     try {
