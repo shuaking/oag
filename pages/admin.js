@@ -12,6 +12,7 @@
   const TOOLS = ['claude', 'codex', 'opencode'];
   const REPO_KEY = 'oag-admin-repo';
   const TOKEN_KEY = 'oag-admin-token';
+  const REMEMBER_KEY = 'oag-admin-remember';
   const TOKEN_NEW_URL = 'https://github.com/settings/tokens/new?scopes=repo&description=OAG%20Admin%20Console';
   const CFG = Object.assign({ owner: 'shuaking', repo: 'oag', branch: 'main' }, window.OAG_ADMIN_CONFIG || {});
 
@@ -56,7 +57,7 @@
         /* stay logged out */
       }
     } else {
-      const savedToken = safeSessionGet(TOKEN_KEY);
+      const savedToken = safeSessionGet(TOKEN_KEY) || readRememberedToken();
       if (savedToken) {
         try {
           await loginWithToken(savedToken, { silent: true });
@@ -64,6 +65,7 @@
           state.user = null;
           state.token = '';
           safeSessionSet(TOKEN_KEY, '');
+          clearRememberedToken();
         }
       }
     }
@@ -77,7 +79,7 @@
     const ids = [
       'hostBadge', 'topDeviceLoginBtn', 'userChip', 'userAvatar', 'userName', 'logoutBtn',
       'ownerInput', 'repoInput', 'branchInput', 'repoHint',
-      'patBox', 'patInput', 'patLoginBtn', 'openGitHubBtn', 'tokenUrlLink', 'copyTokenUrlBtn', 'deviceBox', 'deviceLoginBtn',
+      'patBox', 'patInput', 'rememberPat', 'patLoginBtn', 'openGitHubBtn', 'tokenUrlLink', 'copyTokenUrlBtn', 'deviceBox', 'deviceLoginBtn',
       'statusLog', 'headInfo', 'modeHint', 'diagBtn',
       'assetTotal', 'typeFilters', 'refreshBtn', 'loginGate', 'assetLoading', 'assetList',
       'createGate', 'createForm', 'typeSelect', 'nameInput', 'descInput', 'toolToggles',
@@ -289,6 +291,7 @@
     await gh(repoBasePath()); // verify the token can see the repo
     state.user = user;
     safeSessionSet(TOKEN_KEY, state.token);
+    rememberTokenIfWanted(state.token);
     updateAuthUi();
     setStatus(`已登录：${user.login}`, 'ok');
     await reloadAssets();
@@ -358,6 +361,7 @@
     if (state.localMode) {
       fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     }
+    clearRememberedToken();
     state.user = null;
     state.assets = [];
     safeSessionSet(TOKEN_KEY, '');
@@ -1040,6 +1044,44 @@
   }
 
   /* ---------------- misc ---------------- */
+
+  function rememberTokenIfWanted(token) {
+    try {
+      if (el.rememberPat && el.rememberPat.checked) {
+        window.localStorage.setItem(
+          REMEMBER_KEY,
+          JSON.stringify({ token, expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000 }),
+        );
+      } else {
+        window.localStorage.removeItem(REMEMBER_KEY);
+      }
+    } catch {
+      /* localStorage unavailable */
+    }
+  }
+
+  function readRememberedToken() {
+    try {
+      const raw = window.localStorage.getItem(REMEMBER_KEY);
+      if (!raw) return '';
+      const data = JSON.parse(raw);
+      if (!data || !data.token || (data.expiresAt && Date.now() > data.expiresAt)) {
+        window.localStorage.removeItem(REMEMBER_KEY);
+        return '';
+      }
+      return data.token;
+    } catch {
+      return '';
+    }
+  }
+
+  function clearRememberedToken() {
+    try {
+      window.localStorage.removeItem(REMEMBER_KEY);
+    } catch {
+      /* ignore */
+    }
+  }
 
   function safeSessionGet(key) {
     try { return window.sessionStorage.getItem(key) || ''; } catch { return ''; }

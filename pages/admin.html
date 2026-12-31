@@ -59,9 +59,10 @@
             <h2 class="panel-title">GitHub 登录</h2>
             <div id="patBox" class="auth-block">
               <p class="hint">
-                粘贴拥有该仓库 <code>contents:write</code> 权限的个人访问令牌（PAT）。令牌只保存在当前浏览器会话，不写入仓库。
+                粘贴拥有该仓库 <code>contents:write</code> 权限的个人访问令牌（PAT）。令牌只保存在当前浏览器，不写入仓库。
               </p>
               <input id="patInput" type="password" placeholder="ghp_... 或 github_pat_..." autocomplete="off" />
+              <label class="check remember-check"><input type="checkbox" id="rememberPat" checked /> 记住登录（30 天，本浏览器自动登录）</label>
               <button id="patLoginBtn" class="btn btn-primary" type="button">用令牌登录</button>
               <a
                 id="openGitHubBtn"
