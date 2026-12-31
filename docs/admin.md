@@ -95,6 +95,7 @@
    - 本地模式下浏览器只和本地后台通信，后台直接读写本机仓库并 `git push`，完全不需要浏览器访问 api.github.com。
 2. 确认 `npm run admin` 确实启动了（控制台会打印 `OAuth device flow` / `GitHub API proxy` 行，且端口 4180 在监听）。
 3. 端口被占用时用 `PORT=4181 npm run admin` 换端口。
+4. **GitHub Pages 纯静态站可加 Vercel 网关**：`admin-gateway/` 提供 `/api/github-proxy`（CORS 代理，修 Failed to fetch）和 `/api/oauth` + `/api/oauth/callback`（Login with GitHub 一键登录）。部署后在 `pages/admin-config.js` 填 `apiProxyUrl` / `oauthStartUrl`。详见 [admin-gateway/README.md](../admin-gateway/README.md)。
 
 ### 浏览器拦截弹窗 / 打不开 GitHub 令牌页
 

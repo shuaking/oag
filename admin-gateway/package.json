@@ -1,0 +1,9 @@
+{
+  "name": "oag-admin-gateway",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Serverless gateway for the OAG admin console: GitHub API CORS proxy + GitHub OAuth login.",
+  "scripts": {
+    "dev": "vercel dev"
+  }
+}

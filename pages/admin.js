@@ -81,6 +81,7 @@
       'hostBadge', 'topDeviceLoginBtn', 'userChip', 'userAvatar', 'userName', 'logoutBtn',
       'ownerInput', 'repoInput', 'branchInput', 'repoHint',
       'patBox', 'patInput', 'rememberPat', 'patLoginBtn', 'openGitHubBtn', 'tokenUrlLink', 'copyTokenUrlBtn', 'deviceBox', 'deviceLoginBtn',
+      'gatewayOauthBox', 'gatewayOauthBtn',
       'statusLog', 'headInfo', 'modeHint', 'diagBtn',
       'assetTotal', 'typeFilters', 'refreshBtn', 'loginGate', 'assetLoading', 'assetList',
       'createGate', 'createForm', 'typeSelect', 'nameInput', 'descInput', 'toolToggles',
@@ -119,6 +120,31 @@
         setStatus(`登录失败：${message}`, 'error');
         showToast(`登录失败：${message}`, 'error');
       });
+    });
+
+    if (el.gatewayOauthBtn) {
+      el.gatewayOauthBtn.addEventListener('click', () => {
+        if (!CFG.oauthStartUrl) return;
+        const sep = CFG.oauthStartUrl.includes('?') ? '&' : '?';
+        const url = `${CFG.oauthStartUrl}${sep}origin=${encodeURIComponent(window.location.origin)}`;
+        const popup = window.open(url, 'oag-github-oauth', 'width=560,height=720');
+        if (!popup) setStatus('浏览器拦截了登录弹窗，请允许弹窗后重试。', 'error');
+      });
+    }
+
+    window.addEventListener('message', (event) => {
+      if (!CFG.oauthStartUrl) return;
+      let allowedOrigin = '';
+      try { allowedOrigin = new URL(CFG.oauthStartUrl).origin; } catch { return; }
+      if (event.origin !== allowedOrigin) return;
+      const data = event.data;
+      if (data && data.type === 'oag-github-oauth-token' && data.token) {
+        loginWithToken(String(data.token)).catch((error) => {
+          const message = formatLoginError(error);
+          setStatus(`登录失败：${message}`, 'error');
+          showToast(`登录失败：${message}`, 'error');
+        });
+      }
     });
 
     el.openGitHubBtn.addEventListener('click', (event) => {
@@ -391,20 +417,22 @@
     let status;
     let text;
 
-    if (state.serverMode) {
+    const proxyUrl = state.serverMode ? '/api/github/proxy' : (CFG.apiProxyUrl || '');
+    if (proxyUrl) {
       let res;
       try {
-        res = await fetch('/api/github/proxy', {
+        res = await fetch(proxyUrl, {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-gh-token': state.token || '' },
           body: JSON.stringify({ path, method, body, accept: effectiveAccept }),
         });
       } catch (error) {
-        throw networkError(error);
+        if (state.serverMode) throw networkError(error);
+        throw new Error(`无法通过网关访问 GitHub API（${error.message}）。请检查 Vercel 网关是否已部署、admin-config 的 apiProxyUrl 是否正确。`);
       }
       if (!res.ok) {
         const detail = await res.text();
-        throw new Error(`本地后台代理请求失败（HTTP ${res.status}）：${detail || '请确认 npm run admin 正在运行'}`);
+        throw new Error(`代理请求失败（HTTP ${res.status}）：${detail || '请检查网关配置'}`);
       }
       const payload = await safeJson(res);
       status = Number(payload.status) || 0;
@@ -978,12 +1006,17 @@
     el.topDeviceLoginBtn.hidden = !showDevice;
     el.deviceBox.hidden = !showDevice;
     el.patBox.hidden = authed;
+    if (el.gatewayOauthBox) el.gatewayOauthBox.hidden = authed || !CFG.oauthStartUrl;
 
     if (state.serverMode) {
       el.hostBadge.textContent = state.serverOauth ? '本地模式 · OAuth 可用' : '本地模式 · 直连仓库';
       el.hostBadge.classList.add('is-server');
       el.modeHint.textContent =
         `本地模式：${window.location.origin} —— 直接读写本机仓库 ${state.repo.owner}/${state.repo.repo}，每次新增/删除自动 git commit + push；登录令牌仅用于校验 GitHub 身份。`;
+    } else if (CFG.apiProxyUrl) {
+      el.hostBadge.textContent = '网关模式 · GitHub 代理';
+      el.hostBadge.classList.add('is-server');
+      el.modeHint.textContent = `已配置网关：${CFG.apiProxyUrl}（浏览器只访问网关，不直连 api.github.com）。`;
     } else {
       el.hostBadge.textContent = '静态模式 · 浏览器直连';
       el.hostBadge.classList.remove('is-server');

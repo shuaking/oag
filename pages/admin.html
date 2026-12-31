@@ -57,6 +57,10 @@
 
           <section class="panel">
             <h2 class="panel-title">GitHub 登录</h2>
+            <div id="gatewayOauthBox" class="auth-block" hidden>
+              <button id="gatewayOauthBtn" class="btn btn-primary" type="button">Login with GitHub</button>
+              <p class="hint">通过已配置的网关用 GitHub 授权登录，无需粘贴令牌。</p>
+            </div>
             <div id="patBox" class="auth-block">
               <p class="hint">
                 粘贴拥有该仓库 <code>contents:write</code> 权限的个人访问令牌（PAT）。令牌只保存在当前浏览器，不写入仓库。

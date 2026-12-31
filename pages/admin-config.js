@@ -11,6 +11,10 @@ window.OAG_ADMIN_CONFIG = Object.assign(
     owner: 'shuaking',
     repo: 'oag',
     branch: 'main',
+    // Optional serverless gateway (see admin-gateway/README.md). Set these after
+    // deploying admin-gateway to Vercel:
+    //   apiProxyUrl: 'https://<your-project>.vercel.app/api/github-proxy',
+    //   oauthStartUrl: 'https://<your-project>.vercel.app/api/oauth',
   },
   window.OAG_ADMIN_CONFIG || {},
 );
