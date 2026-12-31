@@ -123,3 +123,8 @@ public/
 .skills-manager.lock
 __pycache__/
 *.pyc
+
+# skills-manager: oversized skills excluded from backup (auto-managed)
+/gstack/
+/.skills-manager/skills/d0f84808-a6e1-4cf2-9775-2a3c20974241.json
+# skills-manager: end oversized skills
