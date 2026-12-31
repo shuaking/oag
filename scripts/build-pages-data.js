@@ -55,6 +55,11 @@ async function main() {
     }
   }
 
+  // skills-manager writes its synchronised skills as top-level folders
+  // (e.g. huashu-nuwa/SKILL.md) instead of the oag `skills/<name>/asset.json`
+  // layout. Treat those folders as skill items too so the showcase shows them.
+  items.push(...(await loadSyncedSkills()));
+
   items.sort((a, b) => {
     const typeOrder = orderOfType(a.type) - orderOfType(b.type);
     if (typeOrder !== 0) {
@@ -115,6 +120,96 @@ async function loadAsset({ type, typeRoot, dirName }) {
     dir: normalizePath(path.relative(REPO_ROOT, assetDir)),
     files: normalizedFiles,
   };
+}
+
+async function loadSyncedSkills() {
+  const entries = await fs.readdir(REPO_ROOT, { withFileTypes: true });
+  const skippedDirs = new Set(TYPE_DIRS.map((entry) => entry.dir));
+  const candidates = entries
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.') && !skippedDirs.has(entry.name))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const items = [];
+
+  for (const entry of candidates) {
+    const assetDir = path.join(REPO_ROOT, entry.name);
+    if (!(await exists(path.join(assetDir, 'SKILL.md')))) {
+      continue;
+    }
+
+    const raw = await fs.readFile(path.join(assetDir, 'SKILL.md'), 'utf8');
+    const meta = parseSkillFrontmatter(raw);
+    const name = normalizeString(meta.name, entry.name);
+    const description = normalizeString(meta.description, '');
+    const sources = await listAllFiles(assetDir);
+    const normalizedFiles = await normalizeFiles({
+      assetDir,
+      files: sources.map((source) => ({ source })),
+    });
+
+    items.push({
+      id: `skill/${name}`,
+      name,
+      type: 'skill',
+      description,
+      tools: [],
+      dir: normalizePath(path.relative(REPO_ROOT, assetDir)),
+      files: normalizedFiles,
+      source: 'skills-manager',
+    });
+  }
+
+  return items;
+}
+
+async function listAllFiles(rootDir, prefix = '') {
+  const out = [];
+  const entries = await fs.readdir(path.join(rootDir, prefix), { withFileTypes: true });
+  for (const entry of entries) {
+    const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) {
+      out.push(...(await listAllFiles(rootDir, relative)));
+    } else if (entry.isFile()) {
+      out.push(relative);
+    }
+  }
+  return out.sort();
+}
+
+// Minimal YAML front matter reader for SKILL.md (`name` and `description`).
+// Supports single-line values and `|` / `>` block scalars.
+function parseSkillFrontmatter(raw) {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(raw);
+  if (!match) {
+    return {};
+  }
+
+  const lines = match[1].split(/\r?\n/);
+  const out = {};
+  for (let i = 0; i < lines.length; i += 1) {
+    const kv = /^([A-Za-z0-9_-]+):\s*(.*)$/.exec(lines[i]);
+    if (!kv) continue;
+    const key = kv[1].toLowerCase();
+    let value = kv[2].trim();
+    if (value === '|' || value === '>' || value === '|-' || value === '>-' || value === '|+' || value === '>+') {
+      const block = [];
+      i += 1;
+      while (i < lines.length && /^\s+/.test(lines[i])) {
+        block.push(lines[i].trim());
+        i += 1;
+      }
+      i -= 1;
+      value = block.join(value.startsWith('>') ? ' ' : '\n').trim();
+    } else if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    if (key === 'name' || key === 'description') {
+      out[key] = value;
+    }
+  }
+  return out;
 }
 
 function normalizeType(rawType, fallbackType) {
