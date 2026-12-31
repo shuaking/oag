@@ -260,6 +260,12 @@
       lines.push(`后台：/api/health 请求失败（${error.message}）`);
       lines.push('GitHub API：浏览器直连（可能被拦截）');
     }
+    try {
+      const apiRes = await fetch('https://api.github.com/rate_limit', { cache: 'no-store' });
+      lines.push(`浏览器 → api.github.com：HTTP ${apiRes.status}（直连${apiRes.ok ? '可用' : '异常'}）`);
+    } catch (error) {
+      lines.push(`浏览器 → api.github.com：✗ ${error.name || 'Error'}: ${error.message || error}（被浏览器/网络拦了）`);
+    }
     if (state.serverMode) {
       lines.push('结论：服务端模式，正常。');
     } else {
