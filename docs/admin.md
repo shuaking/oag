@@ -83,6 +83,7 @@
 - 通过 `npm run admin` 运行时是**本地模式**：浏览器只与本地后台通信，后台直接读写本机仓库并 `git commit` + `git push`（使用本机已配置的 git 凭据），浏览器**完全不访问 api.github.com**，因此不受 CORS/网络限制影响；登录令牌只在服务端用于校验 GitHub 身份，不落盘。
 - 建议使用**细粒度、仅限本仓库、Contents 读写**的令牌，最小化权限。
 - 所有写入都可追溯：每次新增/删除都是一次独立提交，可在 GitHub 提交历史中审计。
+- 本仓库同时是 skills-manager 的备份仓库：本地模式的提交会自动追加 `Skills-Manager-Protocol: 2` 尾注，避免被 skills-manager 判为旧客户端写入；本仓库已设 `pull.ff only`，不要用普通 `git merge`（会产生被 skills-manager 拦截的 line-level merge 提交）。
 
 ## 5. 故障排查
 
