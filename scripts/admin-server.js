@@ -480,7 +480,7 @@ async function deleteLocalAsset(body) {
 async function commitAndPush(paths, message) {
   let res = await runGit(['add', '-A', '--', ...paths]);
   if (res.code !== 0) throw httpError(500, `git add 失败：${res.stderr || res.stdout}`);
-  res = await runGit(['commit', '-m', message]);
+  res = await runGit(['commit', '-m', await protocolCommitMessage(message)]);
   if (res.code !== 0) {
     if (/nothing to commit|no changes added/i.test(`${res.stdout}\n${res.stderr}`)) {
       return { skipped: true };
@@ -500,6 +500,20 @@ async function commitAndPush(paths, message) {
     pushed: push.code === 0,
     pushError: push.code === 0 ? null : push.stderr || push.stdout,
   };
+}
+
+// This repo doubles as the skills-manager backup repo. Its protocol scanner
+// treats a commit whose tree has .skills-manager/protocol.json but whose
+// message lacks the trailer as an old-client write (warn) and a merge commit
+// without it as a hard sync block. Stamp our own commits so admin edits stay
+// compatible with skills-manager's object-merge protocol.
+async function protocolCommitMessage(message) {
+  try {
+    await fs.access(path.join(REPO_ROOT, '.skills-manager', 'protocol.json'));
+    return `${message}\n\nSkills-Manager-Protocol: 2`;
+  } catch {
+    return message;
+  }
 }
 
 function runGit(args) {
